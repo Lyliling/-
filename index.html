@@ -1,150 +1,232 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <meta charset="UTF-8">
-  <title>메무메무</title>
-  <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>메모장</title>
   <style>
     body {
-      margin: 0;
-      font-family: sans-serif;
-      display: flex;
-      flex-direction: column;
-      height: 100vh;
-      background-color: #ffffff;
-      color: #000000; /* 기본 텍스트 색상 */
+      font-family: Arial, sans-serif;
+      margin: 10px;
+      transition: background-color 0.3s, color 0.3s;
+      font-size: 14px;
     }
-    #editor {
-      flex: 1;
-      padding: 10px;
-      font-size: 16px;
-      resize: none;
-      border: none;
-      outline: none;
+
+    /* 색상 모드 */
+    .dark-mode { background-color: #1e1e1e; color: #f1f1f1; }
+    .light-mode { background-color: #f5f5f5; color: #333; }
+    .yellow-mode { background-color: #fff9c4; color: #333; }
+    .red-mode { background-color: #ffebee; color: #333; }
+    .green-mode { background-color: #e8f5e9; color: #333; }
+    .blue-mode { background-color: #e3f2fd; color: #333; }
+
+    /* 리사이즈 가능한 입력창 컨테이너 */
+    #editor-container {
       width: 100%;
+      border: 1px solid #444;
+      background-color: #2d2d2d;
+      color: #fff;
+      font-size: 14px;
+      overflow-y: auto;
+      resize: vertical;
+      min-height: 150px;
+      max-height: 60vh;
       box-sizing: border-box;
+      border-radius: 6px;
+    }
+
+    /* contenteditable 영역 */
+    #editor {
+      width: 100%;
+      height: 100%;
+      padding: 8px;
+      box-sizing: border-box;
+      outline: none;
+      white-space: pre-wrap;
+      word-spacing: 0.05em;
+      letter-spacing: normal;
       background: transparent;
       color: inherit;
+      font-family: inherit;
+      font-size: inherit;
     }
-    #info {
-      padding: 5px 10px;
-      font-size: 14px;
-      text-align: right;
-      background: transparent;
-    }
-    #buttons {
+
+    /* 모드별 스타일 */
+    .light-mode #editor-container { background-color: #fff; color: #333; border-color: #ccc; }
+    .light-mode #editor { color: #333; }
+    .yellow-mode #editor-container { background-color: #fffde7; color: #333; border-color: #ccc; }
+    .yellow-mode #editor { color: #333; }
+    .red-mode #editor-container { background-color: #ffebee; color: #333; border-color: #ccc; }
+    .red-mode #editor { color: #333; }
+    .green-mode #editor-container { background-color: #f1f8e9; color: #333; border-color: #ccc; }
+    .green-mode #editor { color: #333; }
+    .blue-mode #editor-container { background-color: #e1f5fe; color: #333; border-color: #ccc; }
+    .blue-mode #editor { color: #333; }
+
+    .info { margin-top: 8px; font-weight: bold; font-size: 12px; }
+
+    .buttons-container {
       display: flex;
-      flex-wrap: wrap;
-      justify-content: space-around;
-      background: #ddd; /* 버튼 칸 고정 연한 회색 */
-      padding: 5px;
+      flex-wrap: nowrap; /* 한 줄로 고정 */
+      gap: 5px;
+      margin-top: 10px;
+      overflow-x: auto; /* 화면 좁으면 스크롤 가능 */
     }
-    button {
-      flex: 1 1 30%;
-      margin: 5px;
-      padding: 10px;
-      border: none;
-      border-radius: 8px;
-      font-size: 14px;
+
+    button, label[for="fileInput"] {
+      flex: 0 0 auto;
+      padding: 6px 8px;
+      font-size: 14px; /* 글자 조금 크게 */
       cursor: pointer;
-      background: #fff; /* 버튼은 흰색 고정 */
-      box-shadow: 0 2px 4px rgba(0,0,0,0.2);
-      color: #000; /* 버튼 텍스트는 검정 */
+      background-color: #444;
+      color: #fff;
+      border: 1px solid #666;
+      border-radius: 4px;
+      user-select: none;
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    input[type="file"] { display: none; }
+
+    @media (max-width: 400px) {
+      body { font-size: 13px; margin: 5px; }
+      #editor-container { font-size: 13px; min-height: 120px; max-height: 50vh; }
+      button, label[for="fileInput"] { font-size: 13px; padding: 5px 6px; }
     }
   </style>
 </head>
 <body>
-  <textarea id="editor" placeholder="메모를 입력하세요..."></textarea>
-  <div id="info">글자 수: 0</div>
 
-  <div id="buttons">
-    <button onclick="saveMemo()">저장</button>
-    <button onclick="openFilePicker()">불러오기</button>
-    <button onclick="changeColor()">색상 변경</button>
-    <button onclick="changeFontSize(1)">글자 크게</button>
-    <button onclick="changeFontSize(-1)">글자 작게</button>
+  <h2></h2>
+
+  <div id="editor-container" contenteditable="false" spellcheck="false">
+    <div id="editor" contenteditable="true" spellcheck="false" aria-label="메모 작성 영역"></div>
   </div>
 
-  <input type="file" id="fileInput" accept=".txt,text/plain" style="display:none">
+  <div class="info">
+    공백 제외 글자 수: <span id="charCount">0</span>자
+  </div>
+
+  <div class="buttons-container">
+    <label for="fileInput">텍스트 파일 불러오기</label>
+    <input type="file" id="fileInput" accept=".txt" />
+    <button id="saveBtn">텍스트 파일로 저장</button>
+    <button id="cycleModeBtn">색상 모드 변경</button>
+    <button id="fontSmallerBtn">글자 작게</button>
+    <button id="fontLargerBtn">글자 크게</button>
+    <button id="heightIncreaseBtn">Y축 늘리기</button>
+    <button id="heightDecreaseBtn">Y축 줄이기</button>
+  </div>
 
   <script>
-    const editor = document.getElementById("editor");
-    const info = document.getElementById("info");
-    const fileInput = document.getElementById("fileInput");
+    const editor = document.getElementById('editor');
+    const editorContainer = document.getElementById('editor-container');
+    const charCount = document.getElementById('charCount');
+    const fileInput = document.getElementById('fileInput');
+    const saveBtn = document.getElementById('saveBtn');
+    const cycleModeBtn = document.getElementById('cycleModeBtn');
+    const fontSmallerBtn = document.getElementById('fontSmallerBtn');
+    const fontLargerBtn = document.getElementById('fontLargerBtn');
+    const heightIncreaseBtn = document.getElementById('heightIncreaseBtn');
+    const heightDecreaseBtn = document.getElementById('heightDecreaseBtn');
 
-    // 제외할 문자 정규식
-    const excludeRegex = /[\s\.\'\"\!\?\n\r\t]/g;
+    let currentFileName = 'memo.txt';
+    const modes = ['dark', 'light', 'yellow', 'red', 'green', 'blue'];
+    let currentModeIndex = 0;
 
-    editor.addEventListener("input", updateCount);
-    function updateCount() {
-      let text = editor.value.replace(excludeRegex, "");
-      info.textContent = "글자 수: " + text.length;
-    }
+    window.addEventListener('load', () => {
+      const savedMode = localStorage.getItem('mode') || 'dark';
+      const savedFontSize = localStorage.getItem('fontSize') || 14;
+      const savedHeight = localStorage.getItem('editorHeight');
 
-    // 글자 크기 조절
-    let fontSize = 16;
-    function changeFontSize(delta) {
-      fontSize += delta;
-      if (fontSize < 10) fontSize = 10;
-      if (fontSize > 40) fontSize = 40;
-      editor.style.fontSize = fontSize + "px";
-    }
+      currentModeIndex = modes.indexOf(savedMode);
+      if (currentModeIndex === -1) currentModeIndex = 0;
 
-    // 저장
-    function saveMemo() {
-      const defaultName = "memo.txt";
-      let name = prompt("저장할 파일 이름을 입력하세요 (.txt)", defaultName);
-      if (!name) return;
-      if (!name.toLowerCase().endsWith(".txt")) name += ".txt";
+      document.body.classList.add(savedMode + '-mode');
+      editor.style.fontSize = savedFontSize + 'px';
 
-      const blob = new Blob([editor.value], { type: "text/plain;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = name;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
-      alert("저장 완료!");
-    }
+      if (savedHeight) {
+        editorContainer.style.height = savedHeight;
+      } else {
+        editorContainer.style.height = '200px';
+      }
 
-    // 불러오기
-    function openFilePicker() {
-      fileInput.value = "";
-      fileInput.click();
-    }
-    fileInput.addEventListener("change", (e) => {
-      const file = e.target.files && e.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = (evt) => {
-        editor.value = evt.target.result || "";
-        updateCount();
-        alert("불러오기 완료!");
-      };
-      reader.readAsText(file, "UTF-8");
+      updateCharCount();
     });
 
-    // 색상 변경
-    const colors = [
-      "#000000", // 흑
-      "#ffffff", // 백
-      "#ffd6e8", // 연분홍
-      "#c8facc", // 연녹
-      "#d6f0ff", // 연하늘
-      "#fff9c4"  // 연노랑
-    ];
-    const textColors = ["#ffffff", "#000000", "#000000", "#000000", "#000000", "#000000"];
-    let colorIndex = -1;
-
-    function changeColor() {
-      colorIndex = (colorIndex + 1) % colors.length;
-      document.body.style.backgroundColor = colors[colorIndex];
-      document.body.style.color = textColors[colorIndex];
+    function updateCharCount() {
+      const text = editor.innerText.replace(/\s/g, '');
+      charCount.textContent = text.length;
     }
 
-    updateCount();
+    editor.addEventListener('input', updateCharCount);
+
+    saveBtn.addEventListener('click', () => {
+      const text = editor.innerText;
+      let newFileName = prompt(`파일 이름을 입력하세요.\n(기존 파일 이름: ${currentFileName})`, currentFileName);
+      if (!newFileName) newFileName = currentFileName;
+      if (!newFileName.toLowerCase().endsWith('.txt')) newFileName += '.txt';
+      currentFileName = newFileName;
+
+      const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = newFileName;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    });
+
+    fileInput.addEventListener('change', e => {
+      const file = e.target.files[0];
+      if (file && file.type === 'text/plain') {
+        const reader = new FileReader();
+        reader.onload = ev => {
+          editor.innerText = ev.target.result;
+          updateCharCount();
+          currentFileName = file.name;
+        };
+        reader.readAsText(file, 'UTF-8');
+      } else {
+        alert('텍스트 파일(.txt)만 불러올 수 있습니다.');
+      }
+      fileInput.value = '';
+    });
+
+    cycleModeBtn.addEventListener('click', () => {
+      document.body.classList.remove(modes[currentModeIndex] + '-mode');
+      currentModeIndex = (currentModeIndex + 1) % modes.length;
+      document.body.classList.add(modes[currentModeIndex] + '-mode');
+      localStorage.setItem('mode', modes[currentModeIndex]);
+    });
+
+    function changeFontSize(delta) {
+      let currentSize = parseInt(window.getComputedStyle(editor).fontSize);
+      let newSize = Math.min(30, Math.max(10, currentSize + delta));
+      editor.style.fontSize = newSize + 'px';
+      localStorage.setItem('fontSize', newSize);
+    }
+
+    fontSmallerBtn.addEventListener('click', () => changeFontSize(-2));
+    fontLargerBtn.addEventListener('click', () => changeFontSize(2));
+
+    function changeEditorHeight(delta) {
+      let currentHeight = parseInt(window.getComputedStyle(editorContainer).height);
+      let newHeight = Math.min(600, Math.max(100, currentHeight + delta));
+      editorContainer.style.height = newHeight + 'px';
+      localStorage.setItem('editorHeight', newHeight + 'px');
+    }
+
+    heightIncreaseBtn.addEventListener('click', () => changeEditorHeight(30));
+    heightDecreaseBtn.addEventListener('click', () => changeEditorHeight(-30));
+
+    editorContainer.addEventListener('mouseup', () => {
+      localStorage.setItem('editorHeight', editorContainer.style.height);
+    });
+    editorContainer.addEventListener('touchend', () => {
+      localStorage.setItem('editorHeight', editorContainer.style.height);
+    });
   </script>
 </body>
 </html>
